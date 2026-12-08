@@ -83,7 +83,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await invite_status(update, context)
         return
     text, keyboard = _main_menu(context, update)
-    await render(update, context, text, reply_markup=keyboard)
+    await render(update, context, text, fresh=True, reply_markup=keyboard)
 
 
 def help_keyboard():
