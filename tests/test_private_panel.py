@@ -102,12 +102,12 @@ class PrivatePanelTests(unittest.IsolatedAsyncioTestCase):
         await admin_panel(self.update(), self.context)
         await admin_panel(self.update(), self.context)
         self.context.application.bot_data["database"] = Database(self.db.path)
-        await start(self.update(), self.context)
+        await admin_panel(self.update(), self.context)
         self.assertEqual(self.bot.next_id, 2)
         await start(self.update(100), self.context)
         self.assertEqual(self.bot.next_id, 3)
         del self.bot.messages[41, 1]
-        await start(self.update(), self.context)
+        await admin_panel(self.update(), self.context)
         await admin_panel(self.update(), self.context)
         self.assertEqual(self.bot.next_id, 4)
         with self.db.connect() as conn:
@@ -121,7 +121,7 @@ class PrivatePanelTests(unittest.IsolatedAsyncioTestCase):
             await reject_stale_panel_callback(self.update(41, "ad:approve:7", 1), self.context)
         self.bot.error = BadRequest("Bad request: unrelated problem")
         with self.assertRaises(BadRequest):
-            await start(self.update(), self.context)
+            await admin_panel(self.update(), self.context)
         self.assertEqual(self.bot.next_id, 4)
 
     async def test_unrelated_notification_is_not_replaced_or_blocked(self):
@@ -133,6 +133,23 @@ class PrivatePanelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.messages[41, 99][0], "بررسی شد")
         self.assertIn("بازارچه خوش آمدید", self.bot.messages[41, 1][0])
         self.assertEqual(self.bot.next_id, 2)
+
+    async def test_start_reopens_an_existing_home_menu_in_a_fresh_message(self):
+        for user_id in (41, 100):
+            with self.subTest(user_id=user_id):
+                await start(self.update(user_id), self.context)
+                with self.db.connect() as conn:
+                    previous_id = conn.execute(
+                        "SELECT message_id FROM private_panels WHERE chat_id=?", (user_id,),
+                    ).fetchone()[0]
+                next_id = self.bot.next_id
+                await start(self.update(user_id), self.context)
+                self.assertIn((user_id, next_id), self.bot.messages)
+                self.assertIn("بازارچه خوش آمدید", self.bot.messages[user_id, next_id][0])
+                await self.click("menu:help", navigation, user_id, next_id)
+                self.assertEqual(self.bot.next_id, next_id + 1)
+                with self.assertRaises(ApplicationHandlerStop):
+                    await self.click("menu:help", navigation, user_id, previous_id)
 
     async def test_rapid_callbacks_are_serialized_and_stale_toggle_is_ignored(self):
         await admin_panel(self.update(), self.context)
