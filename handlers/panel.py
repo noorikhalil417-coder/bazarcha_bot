@@ -56,7 +56,7 @@ def _uneditable(exc):
     return message.startswith(("message to edit not found", "message can't be edited"))
 
 
-async def render(update, context, text, **kwargs):
+async def render(update, context, text, *, fresh=False, **kwargs):
     query = getattr(update, "callback_query", None)
     if not _private(update):
         if query:
@@ -65,7 +65,7 @@ async def render(update, context, text, **kwargs):
 
     db = context.application.bot_data["database"]
     chat_id, user_id = update.effective_chat.id, update.effective_user.id
-    panel = _panel(db, chat_id, user_id)
+    panel = None if fresh and not query else _panel(db, chat_id, user_id)
     if query and (not panel or query.message.message_id != panel["message_id"]):
         return await query.edit_message_text(text, **kwargs)
 
